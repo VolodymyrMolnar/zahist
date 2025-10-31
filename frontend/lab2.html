@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ЛР2 — Алгоритм хешування MD5</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1>🔐 Алгоритм MD5</h1>
+    <p style="margin-bottom: 10px; opacity: 0.95;">Лабораторна №2 — Варіант 12</p>
+    <a href="choose.html">← Назад до списку лабораторних</a>
+  </header>
+
+  <main> 
+    <div class="container">
+
+      <section>
+        <h2>Хешування тексту</h2>
+        <form id="textForm">
+          <div class="form-group">
+            <label for="textInput">Введіть текст:</label>
+            <textarea id="textInput" rows="3" placeholder="Введіть будь-який текст..."></textarea>
+          </div>
+          <div class="actions">
+            <button type="submit" id="hashTextBtn">Обчислити MD5</button>
+          </div>
+        </form>
+        <div id="textResult" class="result"></div>
+      </section>
+
+      <hr>
+
+      <section>
+        <h2>Хешування файлу</h2>
+        <form id="fileForm" enctype="multipart/form-data">
+          <div class="form-group">
+            <label for="fileInput">Виберіть файл для хешування:</label>
+            <input type="file" id="fileInput" required>
+          </div>
+          <div class="actions">
+            <button type="submit" id="hashFileBtn">Обчислити MD5 файлу</button>
+          </div>
+        </form>
+        <div id="fileResult" class="result"></div>
+      </section>
+
+      <hr>
+
+      <section>
+        <h2>Перевірка цілісності файлу</h2>
+        <form id="verifyForm" enctype="multipart/form-data">
+          <div class="form-group">
+            <label for="verifyFile">Файл для перевірки:</label>
+            <input type="file" id="verifyFile" required>
+          </div>
+          <div class="form-group">
+            <label for="verifyMD5">Файл із MD5-хешем (.md5):</label>
+            <input type="file" id="verifyMD5" required>
+          </div>
+          <div class="actions">
+            <button type="submit" id="verifyBtn">Перевірити файл</button>
+          </div>
+        </form>
+        <div id="verifyResult" class="result"></div>
+      </section>
+
+    </div>
+  </main>
+
+  <script>
+    document.getElementById('textForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('hashTextBtn');
+      btn.disabled = true; btn.textContent = 'Обчислення...';
+      const text = document.getElementById('textInput').value;
+
+
+      try {
+        const res = await fetch('http://127.0.0.1:8000/lab2/md5/text/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text })
+        });
+        const data = await res.json();
+        const out = document.getElementById('textResult');
+        if (res.ok) {
+          out.innerHTML = `
+            <h4>Результат:</h4>
+            <p><strong>Вхідний текст:</strong> ${data.input || '(порожній рядок)'}</p>
+            <p><strong>Розмір:</strong> ${data.size_bytes} байт(и)</p>
+            <p><strong>MD5:</strong> <code>${data.md5}</code></p>
+          `;
+
+        } else out.innerHTML = `<div class="error">${data.error}</div>`;
+      } catch (err) {
+        document.getElementById('textResult').innerHTML = `<div class="error">${err.message}</div>`;
+      } finally {
+        btn.disabled = false; btn.textContent = 'Обчислити MD5';
+      }
+    });
+
+
+    document.getElementById('fileForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('hashFileBtn');
+      btn.disabled = true; btn.textContent = 'Обробка...';
+      const file = document.getElementById('fileInput').files[0];
+      if (!file) return;
+
+      const formData = new FormData();
+      formData.append('file', file);
+
+      try {
+        const res = await fetch('http://127.0.0.1:8000/lab2/md5/file/', {
+          method: 'POST',
+          body: formData
+        });
+        const data = await res.json();
+        const out = document.getElementById('fileResult');
+        if (res.ok) {
+          out.innerHTML = `
+            <h4>Результат:</h4>
+            <p><strong>Файл:</strong> ${data.filename}</p>
+            <p><strong>Розмір:</strong> ${data.filesize}</p>
+            <p><strong>MD5:</strong> <code>${data.md5}</code></p>
+            <p><button type="button" onclick="downloadMD5('${data.md5_file}')">⬇️ Завантажити MD5-файл</button></p>
+          `;
+
+
+        } else out.innerHTML = `<div class="error">${data.error}</div>`;
+      } catch (err) {
+        document.getElementById('fileResult').innerHTML = `<div class="error">${err.message}</div>`;
+      } finally {
+        btn.disabled = false; btn.textContent = 'Обчислити MD5 файлу';
+      }
+    });
+
+
+    document.getElementById('verifyForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('verifyBtn');
+      btn.disabled = true; btn.textContent = 'Перевірка...';
+
+      const file = document.getElementById('verifyFile').files[0];
+      const md5file = document.getElementById('verifyMD5').files[0];
+      if (!file || !md5file) return;
+
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('md5file', md5file);
+
+      try {
+        const res = await fetch('http://127.0.0.1:8000/lab2/md5/verify/', {
+          method: 'POST',
+          body: formData
+        });
+        const data = await res.json();
+        const out = document.getElementById('verifyResult');
+        if (res.ok) {
+          out.innerHTML = `
+            <h4>Результат перевірки:</h4>
+            <p><strong>Обчислений MD5:</strong> <code>${data.calculated}</code></p>
+            <p><strong>Збережений MD5:</strong> <code>${data.stored}</code></p>
+            <p><strong>Цілісність:</strong> ${data.ok ? 'Файл не змінено' : 'Файл пошкоджено або підмінено'}</p>
+          `;
+        } else out.innerHTML = `<div class="error">${data.error}</div>`;
+      } catch (err) {
+        document.getElementById('verifyResult').innerHTML = `<div class="error">${err.message}</div>`;
+      } finally {
+        btn.disabled = false; btn.textContent = 'Перевірити файл';
+      }
+    });
+    async function downloadMD5(url) {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('Не вдалося отримати файл');
+        const blob = await res.blob();
+
+        const a = document.createElement('a');
+        const objectUrl = URL.createObjectURL(blob);
+        a.href = objectUrl;
+        a.download = '';
+        a.click();
+
+        URL.revokeObjectURL(objectUrl);
+      } catch (err) {
+        alert('Помилка при завантаженні: ' + err.message);
+      }
+    }
+
+  </script>
+</body>
+</html>

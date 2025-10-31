@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ЛР1 — Генератор псевдовипадкових чисел</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1>Генератор LCG</h1>
+    <p style="margin-bottom: 10px; opacity: 0.95;">Лабораторна №1 — Варіант 12</p>
+    <a href="choose.html">← Назад до списку лабораторних</a>
+  </header>
+
+  <main>
+    <div class="container">
+      <form id="genForm">
+        <div class="form-group">
+          <label for="n">Кількість чисел (n):</label>
+          <input type="number" id="n" value="10000" min="2" required>
+        </div>
+        <div class="form-group">
+          <label for="m">m (модуль):</label>
+          <input type="number" id="m" value="2097151" required>
+        </div>
+        <div class="form-group">
+          <label for="a">a (множник):</label>
+          <input type="number" id="a" value="512" required>
+        </div>
+        <div class="form-group">
+          <label for="c">c (інкремент):</label>
+          <input type="number" id="c" value="144" required>
+        </div>
+        <div class="form-group">
+          <label for="x0">X₀ (стартове значення):</label>
+          <input type="number" id="x0" value="3" required>
+        </div>
+        <div class="form-group">
+          <label for="fname">Ім'я файлу для збереження (опційно):</label>
+          <input type="text" id="fname" placeholder="out.csv">
+        </div>
+        <div class="actions">
+          <button type="submit" id="submitBtn">Згенерувати</button>
+        </div>
+      </form>
+
+      <section id="result" aria-live="polite"></section>
+    </div>
+  </main>
+
+  <script>
+    document.getElementById('genForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const n = parseInt(document.getElementById('n').value, 10);
+      if (isNaN(n) || n < 2) {
+        showError('Введіть коректну кількість (мінімум 2).');
+        return;
+      }
+
+      const submitBtn = document.getElementById('submitBtn');
+      const originalText = submitBtn.textContent;
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<span class="loading"></span> Обробка...';
+
+      const payload = {
+        n: n,
+        m: parseInt(document.getElementById('m').value, 10),
+        a: parseInt(document.getElementById('a').value, 10),
+        c: parseInt(document.getElementById('c').value, 10),
+        x0: parseInt(document.getElementById('x0').value, 10),
+        save_filename: document.getElementById('fname').value || null
+      };
+
+      try {
+        const res = await fetch('http://127.0.0.1:8000/api/generate/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+        const out = document.getElementById('result');
+
+        if (res.ok) {
+          out.innerHTML = `
+            <h3>Результати генерування</h3>
+            <p><strong>Згенеровано:</strong> ${data.n_generated.toLocaleString('uk-UA')} чисел</p>
+            <p><strong>Параметри:</strong> m=${data.params.m}, a=${data.params.a}, c=${data.params.c}, x₀=${data.params.x0}</p>
+            <p><strong>Перші 10 значень:</strong><br><code>${data.sample_head.join(', ')}</code></p>
+            
+            <h4>Пошук періоду:</h4>
+            <pre>${JSON.stringify(data.period_info, null, 2)}</pre>
+            
+            <h4>Тест Чезаро (оцінка π):</h4>
+            <pre>${JSON.stringify(data.cesaro, null, 2)}</pre>
+
+            <h4>Порівняння із системним генератором (Python random):</h4>
+            <pre>${JSON.stringify(data.system_test, null, 2)}</pre>
+
+            <h4>Різниця між оцінками π (LCG vs System):</h4>
+            <pre>${JSON.stringify(data.pi_difference, null, 2)}</pre>
+
+            ${data.download_url ? `<div><a href="${data.download_url}" download>Завантажити CSV</a></div>` : ''}
+
+
+            `;
+          out.classList.add('visible');
+        } else {
+          showError('Сталася помилка: ' + (data.error || JSON.stringify(data)));
+        }
+      } catch (err) {
+        showError('Помилка під час запиту: ' + err.message);
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = originalText;
+      }
+    });
+
+    function showError(msg) {
+      const out = document.getElementById('result');
+      out.innerHTML = `<div class="error">${msg}</div>`;
+      out.classList.add('visible');
+    }
+  </script>
+</body>
+</html>
