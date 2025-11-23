@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ЛР3 — RC5 (Конфіденційність інформації)</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1>Алгоритм RC5</h1>
+    <p style="margin-bottom: 10px; opacity: 0.95;">Лабораторна №3 — Варіант 12</p>
+    <a href="choose.html">← Назад до списку лабораторних</a>
+  </header>
+
+  <main>
+    <div class="container">
+
+      <section>
+        <h2>Шифрування / Дешифрування тексту</h2>
+        <form id="textForm">
+          <div class="form-group">
+            <label for="textInput">Введіть текст або HEX-код:</label>
+            <textarea id="textInput" rows="3" placeholder="HELLO або 4a3b6f..."></textarea>
+          </div>
+          <div class="form-group">
+            <label for="pwdInput">Пароль (обов'язково):</label>
+            <input id="pwdInput" type="text" placeholder="Пароль">
+          </div>
+          <div class="actions">
+            <button type="button" id="encryptBtn">Шифрувати</button>
+            <button type="button" id="decryptBtn">Дешифрувати</button>
+          </div>
+        </form>
+        <div id="textResult" class="result"></div>
+      </section>
+
+      <hr>
+
+      <section>
+        <h2>Шифрування / Дешифрування файлів</h2>
+        <form id="fileForm" enctype="multipart/form-data">
+          <div class="form-group">
+            <label for="fileInput">Оберіть файл:</label>
+            <input type="file" id="fileInput" required>
+          </div>
+          <div class="form-group">
+            <label for="filePwd">Пароль (обов'язково):</label>
+            <input id="filePwd" type="text" placeholder="Пароль">
+          </div>
+          <div class="actions">
+            <button type="button" id="encryptFileBtn">Шифрувати файл</button>
+            <button type="button" id="decryptFileBtn">Дешифрувати файл</button>
+          </div>
+        </form>
+        <div id="fileResult" class="result"></div>
+      </section>
+
+    </div>
+  </main>
+
+  <script>
+    async function sendText(mode) {
+      const text = document.getElementById('textInput').value.trim();
+      const pwd = document.getElementById('pwdInput').value || '';
+      const btn = mode === 'encrypt' ? document.getElementById('encryptBtn') : document.getElementById('decryptBtn');
+      btn.disabled = true;
+      btn.textContent = mode === 'encrypt' ? 'Шифрування...' : 'Дешифрування...';
+
+      try {
+        const res = await fetch('http://127.0.0.1:8000/lab3/api/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, mode, password: pwd })
+        });
+        const data = await res.json();
+        const out = document.getElementById('textResult');
+        if (res.ok) {
+          if (mode === 'encrypt') {
+            out.innerHTML = `
+              <h4>Результат шифрування:</h4>
+              <p><strong>Ключ (hex):</strong> ${data.key_hex}</p>
+              <p><strong>IV (hex):</strong> ${data.iv_hex}</p>
+              <p><strong>Цифри (hex):</strong> <code>${data.encrypted_hex}</code></p>
+              <p><strong>MD5:</strong> <code>${data.md5_of_cipher}</code></p>
+            `;
+          } else {
+            out.innerHTML = `
+              <h4>Результат дешифрування:</h4>
+              <p><strong>Ключ (hex):</strong> ${data.key_hex}</p>
+              <p><strong>IV (hex):</strong> ${data.iv_hex}</p>
+              <p><strong>Розшифроване:</strong> <pre>${data.decrypted_text}</pre></p>
+            `;
+          }
+        } else {
+          out.innerHTML = `<div class="error">${data.error}</div>`;
+        }
+      } catch (err) {
+        document.getElementById('textResult').innerHTML = `<div class="error">${err.message}</div>`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = mode === 'encrypt' ? 'Шифрувати' : 'Дешифрувати';
+      }
+    }
+
+    document.getElementById('encryptBtn').addEventListener('click', () => sendText('encrypt'));
+    document.getElementById('decryptBtn').addEventListener('click', () => sendText('decrypt'));
+
+    async function downloadFile(url, filename) {
+      try {
+        const response = await fetch(url);
+        const blob = await response.blob();
+        
+        const downloadUrl = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.style.display = 'none';
+        a.href = downloadUrl;
+        a.download = filename;
+        
+        document.body.appendChild(a);
+        a.click();
+        
+        window.URL.revokeObjectURL(downloadUrl);
+        document.body.removeChild(a);
+      } catch (err) {
+        alert('Помилка завантаження: ' + err.message);
+      }
+    }
+
+    async function sendFile(mode) {
+      const file = document.getElementById('fileInput').files[0];
+      const pwd = document.getElementById('filePwd').value || '';
+      const out = document.getElementById('fileResult');
+      if (!file) { out.innerHTML = '<div class="error">Оберіть файл</div>'; return; }
+
+      const btn = mode === 'encrypt' ? document.getElementById('encryptFileBtn') : document.getElementById('decryptFileBtn');
+      btn.disabled = true;
+      btn.textContent = mode === 'encrypt' ? 'Шифрування...' : 'Дешифрування...';
+
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('mode', mode);
+      formData.append('password', pwd);
+
+      try {
+        const res = await fetch('http://127.0.0.1:8000/lab3/api/file/', { method: 'POST', body: formData });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          const downloadBtn = document.createElement('button');
+          downloadBtn.textContent = '⬇️ Завантажити файл';
+          downloadBtn.style.marginTop = '10px';
+          downloadBtn.onclick = () => downloadFile('http://127.0.0.1:8000' + data.download_url, data.output_name);
+          
+          out.innerHTML = `
+            <h4>Готово</h4>
+            <p><strong>Файл:</strong> ${data.output_name}</p>
+            <p><strong>Ключ (hex):</strong> ${data.key_hex}</p>
+            ${data.original_extension ? `<p><strong>Оригінальне розширення:</strong> ${data.original_extension}</p>` : ''}
+            ${data.restored_extension ? `<p><strong>Відновлене розширення:</strong> ${data.restored_extension}</p>` : ''}
+          `;
+          out.appendChild(downloadBtn);
+        } else {
+          out.innerHTML = `<div class="error">${data.error || JSON.stringify(data)}</div>`;
+        }
+      } catch (err) {
+        out.innerHTML = `<div class="error">${err.message}</div>`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = mode === 'encrypt' ? 'Шифрувати файл' : 'Дешифрувати файл';
+      }
+    }
+
+    document.getElementById('encryptFileBtn').addEventListener('click', () => sendFile('encrypt'));
+    document.getElementById('decryptFileBtn').addEventListener('click', () => sendFile('decrypt'));
+  </script>
+</body>
+</html>

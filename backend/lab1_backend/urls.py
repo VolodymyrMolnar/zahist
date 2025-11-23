@@ -21,5 +21,6 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/', include('generator.urls')),
     path('lab2/', include('hashing.urls')),
+    path('lab3/', include('rc5.urls')),
 
 ]
