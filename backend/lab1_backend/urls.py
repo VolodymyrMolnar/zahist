@@ -22,5 +22,6 @@ urlpatterns = [
     path('api/', include('generator.urls')),
     path('lab2/', include('hashing.urls')),
     path('lab3/', include('rc5.urls')),
+    path('rsa/', include('rsa_app.urls')),
 
 ]

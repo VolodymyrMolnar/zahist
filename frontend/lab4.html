@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <title>Лабораторна №4: RSA + AES</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f8f9fa; padding: 20px; }
+        .card { border-radius: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); border: none; margin-bottom: 20px;}
+        .drop-zone {
+            border: 2px dashed #0d6efd;
+            border-radius: 10px;
+            padding: 30px;
+            text-align: center;
+            color: #0d6efd;
+            cursor: pointer;
+            transition: background 0.3s;
+            margin-bottom: 15px;
+        }
+        .drop-zone:hover { background-color: #e9ecef; }
+        .drop-zone.selected { background-color: #e7f1ff; border-style: solid; }
+        .btn-primary { padding: 10px 20px; border-radius: 8px; }
+        .nav-tabs .nav-link { border-radius: 10px 10px 0 0; }
+    </style>
+</head>
+<body>
+
+<div class="container" style="max_width: 800px;">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1>Лабораторна №4: RSA + AES</h1>
+        <a href="choose.html" class="btn btn-outline-secondary">← Назад</a>
+    </div>
+
+    <div class="card p-4">
+        <h4>Ключі</h4>
+        <p class="text-muted">Згенеруйте пару ключів (public.pem та private.pem) у ZIP-архіві.</p>
+        <button class="btn btn-primary" onclick="generateKeys()">Згенерувати нові ключі</button>
+    </div>
+
+    <div class="card p-4">
+        <ul class="nav nav-tabs mb-3" id="myTab" role="tablist">
+            <li class="nav-item">
+                <button class="nav-link active" id="enc-tab" data-bs-toggle="tab" data-bs-target="#encrypt" type="button">🔒 Шифрування</button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link" id="dec-tab" data-bs-toggle="tab" data-bs-target="#decrypt" type="button">🔓 Дешифрування</button>
+            </li>
+        </ul>
+
+        <div class="tab-content">
+            <div class="tab-pane fade show active" id="encrypt">
+                <label class="form-label">Файл для шифрування</label>
+                <div class="drop-zone" onclick="document.getElementById('fileEnc').click()" id="dzEnc">
+                    Натисніть, щоб вибрати файл
+                </div>
+                <input type="file" id="fileEnc" hidden onchange="updateZone('dzEnc', this)">
+
+                <label class="form-label">Публічний ключ (public.pem)</label>
+                <div class="drop-zone" onclick="document.getElementById('keyPub').click()" id="dzPub">
+                    Виберіть public.pem
+                </div>
+                <input type="file" id="keyPub" hidden onchange="updateZone('dzPub', this)">
+
+                <div class="d-flex gap-2">
+                    <button class="btn btn-primary" onclick="processFile('encrypt')">Зашифрувати</button>
+                    <button class="btn btn-outline-danger" onclick="clearInputs()">Очистити</button>
+                </div>
+            </div>
+
+            <div class="tab-pane fade" id="decrypt">
+                <label class="form-label">Зашифрований файл (.enc)</label>
+                <div class="drop-zone" onclick="document.getElementById('fileDec').click()" id="dzDec">
+                    Натисніть, щоб вибрати файл
+                </div>
+                <input type="file" id="fileDec" hidden onchange="updateZone('dzDec', this)">
+
+                <label class="form-label">Приватний ключ (private.pem)</label>
+                <div class="drop-zone" onclick="document.getElementById('keyPriv').click()" id="dzPriv">
+                    Виберіть private.pem
+                </div>
+                <input type="file" id="keyPriv" hidden onchange="updateZone('dzPriv', this)">
+
+                <div class="d-flex gap-2">
+                    <button class="btn btn-primary" onclick="processFile('decrypt')">Дешифрувати</button>
+                    <button class="btn btn-outline-danger" onclick="clearInputs()">Очистити</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    function updateZone(id, input) {
+        const zone = document.getElementById(id);
+        if (input.files.length > 0) {
+            zone.innerText = "Вибрано: " + input.files[0].name;
+            zone.classList.add('selected');
+        } else {
+            zone.innerText = "Натисніть, щоб вибрати файл";
+            zone.classList.remove('selected');
+        }
+    }
+
+    function clearInputs() {
+        document.querySelectorAll('input[type="file"]').forEach(i => i.value = '');
+        document.querySelectorAll('.drop-zone').forEach(z => {
+            z.innerText = "Натисніть, щоб вибрати файл";
+            z.classList.remove('selected');
+        });
+        document.getElementById('dzPub').innerText = "Виберіть public.pem";
+        document.getElementById('dzPriv').innerText = "Виберіть private.pem";
+    }
+
+    function generateKeys() {
+        window.location.href = 'http://127.0.0.1:8000/rsa/api/generate_keys';
+    }
+
+    async function processFile(mode) {
+        const formData = new FormData();
+        let url = "";
+
+        if (mode === 'encrypt') {
+            const file = document.getElementById('fileEnc').files[0];
+            const key = document.getElementById('keyPub').files[0];
+            if (!file || !key) return alert("Виберіть файл та публічний ключ!");
+            formData.append('file', file);
+            formData.append('public_key', key);
+            url = 'http://127.0.0.1:8000/rsa/api/encrypt/';
+        } else {
+            const file = document.getElementById('fileDec').files[0];
+            const key = document.getElementById('keyPriv').files[0];
+            if (!file || !key) return alert("Виберіть зашифрований файл та приватний ключ!");
+            formData.append('file', file);
+            formData.append('private_key', key);
+            url = 'http://127.0.0.1:8000/rsa/api/decrypt/';
+        }
+
+        const btn = event.target;
+        const originalText = btn.innerText;
+        
+        try {
+            btn.innerText = "Обробка...";
+            btn.disabled = true;
+
+            const response = await fetch(url, { method: "POST", body: formData });
+            
+            if (response.ok) {
+                const blob = await response.blob();
+                const downloadUrl = window.URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = downloadUrl;
+                
+                const disposition = response.headers.get('Content-Disposition');
+                let filename = "result";
+                if (disposition && disposition.indexOf('attachment') !== -1) {
+                    const filenameRegex = /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/;
+                    const matches = filenameRegex.exec(disposition);
+                    if (matches != null && matches[1]) { 
+                        filename = matches[1].replace(/['"]/g, '');
+                    }
+                }
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+            } else {
+                const text = await response.text();
+                let errorMsg = "Невідома помилка";
+
+                try {
+                    const errJson = JSON.parse(text);
+                    errorMsg = errJson.error || JSON.stringify(errJson);
+                } catch (e) {
+                    errorMsg = `Статус ${response.status}: ${text.substring(0, 200)}...`; 
+                }
+                alert("Помилка сервера: " + errorMsg);
+            }
+        } catch (e) {
+            alert("Помилка мережі: " + e);
+        } finally {
+            btn.innerText = originalText;
+            btn.disabled = false;
+        }
+    }
+</script>
+
+</body>
+</html>

@@ -40,6 +40,8 @@ INSTALLED_APPS = [
     'generator',
     'corsheaders',
     'hashing',
+    'rc5',
+    'rsa_app',
 ]
 
 MIDDLEWARE = [
