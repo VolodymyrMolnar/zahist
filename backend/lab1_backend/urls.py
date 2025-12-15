@@ -23,5 +23,6 @@ urlpatterns = [
     path('lab2/', include('hashing.urls')),
     path('lab3/', include('rc5.urls')),
     path('rsa/', include('rsa_app.urls')),
+    path('dss/', include('dss_app.urls')),
 
 ]
